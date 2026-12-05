@@ -1,0 +1,49 @@
+name: Daily forecasts
+
+on:
+  schedule:
+    # 13:41 UTC = 06:41 MST / 07:41 MDT: Alberta forecast for tomorrow.
+    - cron: "41 13 * * *"
+    # 02:17 UTC = 21:17 EST / 22:17 EDT: PJM decision for tomorrow, plus a
+    # second chance for the Alberta forecast if the morning run was skipped.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run
+        env:
+          PJM_API_KEY: ${{ secrets.PJM_API_KEY }}
+        run: python run_daily.py
+      - name: Check the forecast logs only grew
+        run: |
+          # Any deleted or edited line in forecasts/ fails the run.
+          if git diff --numstat -- forecasts/ | awk '$2 != 0 { bad=1 } END { exit !bad }'; then
+            echo "forecasts/ had lines removed or changed" >&2
+            git diff -- forecasts/
+            exit 1
+          fi
+      - name: Commit
+        run: |
+          git add data forecasts results README.md
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "daily run $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
