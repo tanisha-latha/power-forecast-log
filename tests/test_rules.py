@@ -1,0 +1,92 @@
+"""The rules the track record depends on: timing, scoring and the append-only log."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from desk import aeso, log, model, pjm
+from desk.config import INFO_LAG_DAYS, PJM_THRESHOLD
+
+REPORT = '''Pool Price
+
+""
+
+Date (HE),Price ($),30Ravg ($),AIL Demand (MW)
+"11/01/2026 01","43.81","28.95","10,658.0"
+"11/01/2026 02","31.25","28.95","10536.0"
+"11/01/2026 02*","30.00","28.95","10500.0"
+"11/01/2026 03","-","28.94","10414.0"
+'''
+
+
+def test_parse_report_keeps_dst_repeat_and_drops_blank_prices():
+    df = aeso.parse_report(REPORT)
+    assert list(df["he"]) == [1, 2, 2]
+    assert list(df["dst_repeat"]) == [False, False, True]
+    assert df["ail"].iloc[0] == 10658.0
+
+
+def test_daily_only_counts_complete_days():
+    rows = [{"date": pd.Timestamp("2026-01-01").date(), "he": h, "dst_repeat": False, "price": 10.0, "ail": 1.0} for h in range(1, 25)]
+    rows += [{"date": pd.Timestamp("2026-01-02").date(), "he": h, "dst_repeat": False, "price": 10.0, "ail": 1.0} for h in range(1, 12)]
+    d = aeso.daily(pd.DataFrame(rows))
+    assert list(d.index) == [pd.Timestamp("2026-01-01")]
+
+
+def _daily(n=60):
+    idx = pd.date_range("2026-01-01", periods=n, freq="D")
+    return pd.DataFrame({"price": np.arange(n, dtype=float), "onpeak": np.arange(n, dtype=float), "ail": 1.0}, index=idx)
+
+
+def test_features_only_use_prices_through_t_minus_2():
+    daily = _daily()
+    target = daily.index[40]
+    X = model.features(daily, pd.DataFrame(), pd.DatetimeIndex([target]))
+    # price on day i is i, so the last settled price for day 40 must be day 38's
+    assert INFO_LAG_DAYS == 2
+    assert X.loc[target, "p_last"] == 38
+    assert X.loc[target, "p_7"] == np.mean(range(32, 39))
+    assert X.loc[target, "p_week_ago"] == 33
+
+
+def test_features_ignore_a_future_price_change():
+    daily = _daily()
+    target = daily.index[40]
+    before = model.features(daily, pd.DataFrame(), pd.DatetimeIndex([target]))
+    changed = daily.copy()
+    changed.loc[daily.index[39]:, "price"] = 9999.0  # T-1 and later
+    after = model.features(changed, pd.DataFrame(), pd.DatetimeIndex([target]))
+    pd.testing.assert_frame_equal(before, after)
+
+
+def test_training_set_stops_before_cutoff():
+    daily = _daily()
+    X, y = model.training_set(daily, pd.DataFrame(), before=daily.index[50])
+    assert X.index.max() < daily.index[50]
+
+
+def test_pjm_rule_counts_hours_above_threshold():
+    hours = pd.date_range("2026-07-01", periods=24, freq="h")
+    spreads = pd.DataFrame({"baltimore": [PJM_THRESHOLD + 1] * 6 + [0] * 18, "richmond": [PJM_THRESHOLD] * 24, "chicago": np.nan}, index=hours)
+    d = pjm.decide(spreads)
+    assert d.loc["baltimore", "take"]
+    assert not d.loc["richmond", "take"]  # equal to the threshold is not above it
+    assert d.loc["chicago", "hours_seen"] == 0 and not d.loc["chicago", "take"]
+
+
+def test_pjm_spreads_from_lmps():
+    hour = pd.Timestamp("2026-07-01 13:00", tz="America/New_York")
+    nodes = {"BGE_RESID_AGG": 30, "PECO_RESID_AGG": 5, "DOM_RESID_AGG": 12, "SOUTH": 2, "WESTERN HUB": 8, "COMED_RESID_AGG": -4}
+    lmps = pd.DataFrame({"Interval Start": hour, "Location Name": list(nodes), "Congestion": list(nodes.values())})
+    s = pjm.spreads_from_lmps(lmps)
+    assert s.iloc[0].to_dict() == {"baltimore": 25, "richmond": 10, "chicago": 12}
+
+
+def test_log_is_append_only(tmp_path):
+    path = tmp_path / "log.csv"
+    log.append(path, {"target_date": "2026-01-02", "forecast": 1.0})
+    log.append(path, {"target_date": "2026-01-03", "forecast": 2.0})
+    assert log.has(path, target_date="2026-01-02")
+    with pytest.raises(ValueError):
+        log.append(path, {"forecast": 3.0, "target_date": "2026-01-04"})
+    assert path.read_text().count("\n") == 3
