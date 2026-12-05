@@ -1,0 +1,130 @@
+"""The daily job: refresh data, log new forecasts, score old ones, rebuild the README.
+
+Runs twice a day from GitHub Actions. Each step checks whether it is due, so a
+second run (or a late one) never writes a forecast twice or after its day has
+started.
+"""
+
+import sys
+from datetime import datetime, timedelta, timezone
+
+import pandas as pd
+
+from desk import aeso, log, model, pjm, report, weather
+from desk.config import AB_TZ, ET_TZ, FORECASTS, INFO_LAG_DAYS, PJM_DECISION_HOUR
+
+AESO_LOG = FORECASTS / "aeso.csv"
+PJM_LOG = FORECASTS / "pjm.csv"
+
+
+def stamp(now: datetime) -> str:
+    return now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def aeso_forecast(now: datetime, daily: pd.DataFrame, wx_history: pd.DataFrame) -> None:
+    local = now.astimezone(pd.Timestamp(0, tz=AB_TZ).tz)
+    target = (pd.Timestamp(local.date()) + pd.Timedelta(days=1))
+    info_through = target - pd.Timedelta(days=INFO_LAG_DAYS)
+    if log.has(AESO_LOG, target_date=target.date()):
+        print(f"aeso: {target.date()} already logged")
+        return
+    if info_through not in daily.index:
+        print(f"aeso: {info_through.date()} not settled yet, skipping")
+        return
+
+    X_train, y_train = model.training_set(daily, wx_history, before=info_through + pd.Timedelta(days=1))
+    fitted = model.fit(X_train, y_train)
+
+    wx = weather.forecast_for(target.date())
+    wx_frame = pd.DataFrame([wx], index=[target])
+    X = model.features(daily, pd.concat([wx_history[wx_history.index != target], wx_frame]), pd.DatetimeIndex([target]))
+    forecast = float(fitted.predict(X)[0])
+    x = X.iloc[0]
+    log.append(
+        AESO_LOG,
+        {
+            "made_at_utc": stamp(now),
+            "target_date": target.date().isoformat(),
+            "info_through": info_through.date().isoformat(),
+            "forecast": round(forecast, 2),
+            "persistence": round(float(x["p_last"]), 2),
+            "mean_7d": round(float(x["p_7"]), 2),
+            "temp_mean": round(float(wx["temp_mean"]), 2),
+            "wind_mean": round(float(wx["wind_mean"]), 2),
+            "train_days": len(y_train),
+        },
+    )
+    print(f"aeso: {target.date()} forecast ${forecast:.2f} (last settled day ${x['p_last']:.2f})")
+
+
+def pjm_decide(now: datetime) -> None:
+    local = now.astimezone(pd.Timestamp(0, tz=ET_TZ).tz)
+    today = local.date()
+    target = today + timedelta(days=1)
+    if local.hour < PJM_DECISION_HOUR:
+        print(f"pjm: before {PJM_DECISION_HOUR}:00 ET, not deciding yet")
+        return
+    if log.has(PJM_LOG, target_date=target):
+        print(f"pjm: {target} already decided")
+        return
+    spreads = pjm.fetch_spreads(today, verified=False)
+    decisions = pjm.decide(spreads)
+    for area, d in decisions.iterrows():
+        log.append(
+            PJM_LOG,
+            {
+                "made_at_utc": stamp(now),
+                "target_date": target.isoformat(),
+                "area": area,
+                "hours_seen": int(d["hours_seen"]),
+                "congested_hours": int(d["congested_hours"]),
+                "take": bool(d["take"]),
+            },
+        )
+        print(f"pjm: {area} {int(d['congested_hours'])}/{int(d['hours_seen'])} congested -> {'take' if d['take'] else 'pass'}")
+
+
+def pjm_score(now: datetime) -> pd.DataFrame:
+    """Fill in verified spreads for every taken day that has finished."""
+    decisions = log.read(PJM_LOG)
+    if decisions.empty:
+        return decisions
+    today = now.astimezone(pd.Timestamp(0, tz=ET_TZ).tz).date()
+    cached = pjm.load_spreads()
+    have = set(cached.index.date) if not cached.empty else set()
+    for day in sorted(set(pd.to_datetime(decisions.loc[decisions["take"], "target_date"]).dt.date)):
+        if day >= today or day in have:
+            continue
+        try:
+            spreads = pjm.fetch_spreads(day, verified=True)
+        except Exception as e:  # verified prices can lag a couple of days
+            print(f"pjm: verified prices for {day} not available yet ({e})")
+            continue
+        if len(spreads) >= 23:
+            pjm.save_spreads(spreads)
+    return decisions
+
+
+def main() -> int:
+    now = datetime.now(timezone.utc)
+    today_ab = now.astimezone(pd.Timestamp(0, tz=AB_TZ).tz).date()
+
+    hourly = aeso.update_hourly(today_ab)
+    daily = aeso.daily(hourly)
+    wx_history = weather.update_history(today_ab)
+    print(f"aeso: settled through {daily.index.max().date()}, weather through {wx_history.index.max().date()}")
+
+    aeso_forecast(now, daily, wx_history)
+
+    if pjm.enabled():
+        pjm_decide(now)
+        pjm_score(now)
+    else:
+        print("pjm: PJM_API_KEY not set, skipping")
+
+    report.build(daily)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
