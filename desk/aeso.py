@@ -83,8 +83,9 @@ def daily(hourly: pd.DataFrame) -> pd.DataFrame:
             "hours": g.size(),
         }
     )
-    onpeak = hourly[hourly["he"].isin(list(ONPEAK_HE))].groupby("date")["price"].mean()
-    out["onpeak"] = onpeak
+    is_onpeak = hourly["he"].isin(list(ONPEAK_HE))
+    out["onpeak"] = hourly[is_onpeak].groupby("date")["price"].mean()
+    out["offpeak"] = hourly[~is_onpeak].groupby("date")["price"].mean()
     # A day is complete once it has its last hour (HE24). DST days have 23 or 25 hours.
     last_he = g["he"].max()
     out = out[(last_he == 24) & (out["hours"] >= 23)]

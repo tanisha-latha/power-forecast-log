@@ -18,8 +18,10 @@ def main() -> None:
     bt = model.walk_forward(daily, wx, BACKTEST_START)
     RESULTS.mkdir(exist_ok=True)
     bt.round(2).to_csv(RESULTS / "aeso_backtest.csv", index=False)
-    for k, v in model.summary(bt).items():
-        print(f"{k:>16}: {v:,.3f}" if isinstance(v, float) else f"{k:>16}: {v}")
+    for block in model.BLOCKS:
+        print(f"--- {block}")
+        for k, v in model.summary(bt[bt["block"] == block]).items():
+            print(f"{k:>18}: {v:,.3f}" if isinstance(v, float) else f"{k:>18}: {v}")
 
 
 if __name__ == "__main__":
