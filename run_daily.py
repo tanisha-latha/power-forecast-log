@@ -5,6 +5,7 @@ repeat run (or a late one) never writes a forecast twice or after its day has
 started.
 """
 
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -132,6 +133,28 @@ def pjm_score(now: datetime) -> pd.DataFrame:
     return decisions
 
 
+def due(now: datetime) -> list[str]:
+    """What a run now would still log. Empty means an earlier run already did it."""
+    target = (now.astimezone(pd.Timestamp(0, tz=AB_TZ).tz) + timedelta(days=1)).date()
+    todo = []
+    if not (log.has(AESO_LOG, target_date=target) and log.has(BLOCKS_LOG, target_date=target)):
+        todo.append(f"aeso forecast for {target}")
+    et = now.astimezone(pd.Timestamp(0, tz=ET_TZ).tz)
+    pjm_target = et.date() + timedelta(days=1)
+    if pjm.enabled() and et.hour >= PJM_DECISION_HOUR and not log.has(PJM_LOG, target_date=pjm_target):
+        todo.append(f"pjm decision for {pjm_target}")
+    return todo
+
+
+def report_due() -> None:
+    """For the workflow: the backup runs only go ahead if something is still due."""
+    todo = due(datetime.now(timezone.utc))
+    print("still due: " + ", ".join(todo) if todo else "nothing due: tomorrow's forecasts are already logged")
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"due={'true' if todo else 'false'}\n")
+
+
 def main() -> int:
     now = datetime.now(timezone.utc)
     today_ab = now.astimezone(pd.Timestamp(0, tz=AB_TZ).tz).date()
@@ -156,4 +179,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--due"]:
+        report_due()
+        sys.exit(0)
     sys.exit(main())

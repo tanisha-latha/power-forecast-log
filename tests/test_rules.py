@@ -1,5 +1,7 @@
 """The rules the track record depends on: timing, scoring and the append-only log."""
 
+from datetime import datetime, timezone
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -119,6 +121,23 @@ def test_parse_capability_leaves_wind_out_of_dispatchable():
     row = df.loc[pd.Timestamp("2026-12-06")]
     assert row["avail_sc"] == 500 and row["avail_wind"] == 2000
     assert row["dispatchable_avail_mw"] == 500
+
+
+def test_backup_runs_only_go_ahead_while_tomorrow_is_missing(tmp_path, monkeypatch):
+    import run_daily
+
+    monkeypatch.setattr(run_daily, "AESO_LOG", tmp_path / "aeso.csv")
+    monkeypatch.setattr(run_daily, "BLOCKS_LOG", tmp_path / "blocks.csv")
+    monkeypatch.setattr(run_daily.pjm, "enabled", lambda: False)
+    late = datetime(2026, 12, 6, 10, 20, tzinfo=timezone.utc)  # 03:20 in Calgary, so tomorrow is Dec 7
+    assert run_daily.due(late) == ["aeso forecast for 2026-12-07"]
+    log.append(run_daily.AESO_LOG, {"target_date": "2026-12-07", "forecast": 1.0})
+    assert run_daily.due(late)  # on-peak and off-peak still missing
+    log.append(run_daily.BLOCKS_LOG, {"target_date": "2026-12-07", "block": "onpeak", "forecast": 1.0})
+    assert run_daily.due(late) == []
+    backup = datetime(2026, 12, 7, 5, 17, tzinfo=timezone.utc)  # 22:17 on Dec 6 in Calgary
+    assert run_daily.due(backup) == []
+    assert run_daily.due(datetime(2026, 12, 8, 2, 17, tzinfo=timezone.utc)) == ["aeso forecast for 2026-12-08"]
 
 
 def test_block_baselines_use_t_minus_2():
