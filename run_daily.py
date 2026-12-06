@@ -10,10 +10,11 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
-from desk import aeso, log, model, pjm, report, weather
+from desk import aeso, log, model, notes, pjm, report, supply, weather
 from desk.config import AB_TZ, ET_TZ, FORECASTS, INFO_LAG_DAYS, PJM_DECISION_HOUR
 
 AESO_LOG = FORECASTS / "aeso.csv"
+BLOCKS_LOG = FORECASTS / "aeso_blocks.csv"
 PJM_LOG = FORECASTS / "pjm.csv"
 
 
@@ -23,38 +24,64 @@ def stamp(now: datetime) -> str:
 
 def aeso_forecast(now: datetime, daily: pd.DataFrame, wx_history: pd.DataFrame) -> None:
     local = now.astimezone(pd.Timestamp(0, tz=AB_TZ).tz)
-    target = (pd.Timestamp(local.date()) + pd.Timedelta(days=1))
+    target = pd.Timestamp(local.date()) + pd.Timedelta(days=1)
     info_through = target - pd.Timedelta(days=INFO_LAG_DAYS)
-    if log.has(AESO_LOG, target_date=target.date()):
+    flat_done = log.has(AESO_LOG, target_date=target.date())
+    blocks_done = log.has(BLOCKS_LOG, target_date=target.date())
+    if flat_done and blocks_done:
         print(f"aeso: {target.date()} already logged")
         return
     if info_through not in daily.index:
         print(f"aeso: {info_through.date()} not settled yet, skipping")
         return
 
-    X_train, y_train = model.training_set(daily, wx_history, before=info_through + pd.Timedelta(days=1))
-    fitted = model.fit(X_train, y_train)
-
     wx = weather.forecast_for(target.date())
     wx_frame = pd.DataFrame([wx], index=[target])
     X = model.features(daily, pd.concat([wx_history[wx_history.index != target], wx_frame]), pd.DatetimeIndex([target]))
-    forecast = float(fitted.predict(X)[0])
-    x = X.iloc[0]
-    log.append(
-        AESO_LOG,
-        {
-            "made_at_utc": stamp(now),
-            "target_date": target.date().isoformat(),
-            "info_through": info_through.date().isoformat(),
-            "forecast": round(forecast, 2),
-            "persistence": round(float(x["p_last"]), 2),
-            "mean_7d": round(float(x["p_7"]), 2),
-            "temp_mean": round(float(wx["temp_mean"]), 2),
-            "wind_mean": round(float(wx["wind_mean"]), 2),
-            "train_days": len(y_train),
-        },
+    cutoff = info_through + pd.Timedelta(days=1)
+
+    forecasts = {}
+    for block, column in model.BLOCKS.items():
+        X_train, y_train = model.training_set(daily, wx_history, before=cutoff, column=column)
+        base = model.baselines(daily, pd.DatetimeIndex([target]), column).iloc[0]
+        forecasts[block] = (float(model.fit(X_train, y_train).predict(X)[0]), base, len(y_train))
+
+    if not flat_done:
+        f, base, n = forecasts["flat"]
+        log.append(
+            AESO_LOG,
+            {
+                "made_at_utc": stamp(now),
+                "target_date": target.date().isoformat(),
+                "info_through": info_through.date().isoformat(),
+                "forecast": round(f, 2),
+                "persistence": round(float(base["persistence"]), 2),
+                "mean_7d": round(float(base["mean_7d"]), 2),
+                "temp_mean": round(float(wx["temp_mean"]), 2),
+                "wind_mean": round(float(wx["wind_mean"]), 2),
+                "train_days": n,
+            },
+        )
+    if not blocks_done:
+        for block in ("onpeak", "offpeak"):
+            f, base, n = forecasts[block]
+            log.append(
+                BLOCKS_LOG,
+                {
+                    "made_at_utc": stamp(now),
+                    "target_date": target.date().isoformat(),
+                    "info_through": info_through.date().isoformat(),
+                    "block": block,
+                    "forecast": round(f, 2),
+                    "persistence": round(float(base["persistence"]), 2),
+                    "mean_7d": round(float(base["mean_7d"]), 2),
+                    "train_days": n,
+                },
+            )
+    print(
+        f"aeso: {target.date()} forecast flat ${forecasts['flat'][0]:.2f}, "
+        f"on-peak ${forecasts['onpeak'][0]:.2f}, off-peak ${forecasts['offpeak'][0]:.2f}"
     )
-    print(f"aeso: {target.date()} forecast ${forecast:.2f} (last settled day ${x['p_last']:.2f})")
 
 
 def pjm_decide(now: datetime) -> None:
@@ -114,6 +141,7 @@ def main() -> int:
     wx_history = weather.update_history(today_ab)
     print(f"aeso: settled through {daily.index.max().date()}, weather through {wx_history.index.max().date()}")
 
+    supply.snapshot(now, today_ab)
     aeso_forecast(now, daily, wx_history)
 
     if pjm.enabled():
@@ -123,6 +151,7 @@ def main() -> int:
         print("pjm: PJM_API_KEY not set, skipping")
 
     report.build(daily)
+    notes.write_due(hourly, daily)
     return 0
 
 

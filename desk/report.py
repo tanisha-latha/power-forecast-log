@@ -6,7 +6,7 @@ from html import escape
 import numpy as np
 import pandas as pd
 
-from . import log, model, pjm
+from . import log, model, pjm, supply
 from .config import FORECASTS, RESULTS, ROOT
 
 START, END = "<!-- record:start -->", "<!-- record:end -->"
@@ -15,6 +15,16 @@ BLUE, ORANGE, GREY = "#2a78d6", "#eb6834", "#9aa4ae"
 
 
 # ------------------------------------------------------------------ scoring
+
+
+def score_blocks(daily: pd.DataFrame) -> pd.DataFrame:
+    df = log.read(FORECASTS / "aeso_blocks.csv")
+    if df.empty:
+        return df
+    df["target_date"] = pd.to_datetime(df["target_date"])
+    df["actual"] = [daily.at[t, b] if t in daily.index else np.nan for t, b in zip(df["target_date"], df["block"])]
+    df.to_csv(RESULTS / "aeso_blocks_live_scored.csv", index=False)
+    return df
 
 
 def score_aeso(daily: pd.DataFrame) -> pd.DataFrame:
@@ -128,7 +138,21 @@ def metrics_table(s: dict) -> str:
     )
 
 
-def aeso_section(live: pd.DataFrame, backtest: pd.DataFrame) -> list[str]:
+def blocks_table(rows: pd.DataFrame) -> str:
+    out = [
+        "| Mean absolute error, $/MWh | Model | Last settled day | 7-day average | Better than best naive by |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for block, label in (("flat", "Flat (24 hours)"), ("onpeak", "On-peak (HE08-HE23)"), ("offpeak", "Off-peak")):
+        b = rows[rows["block"] == block]
+        if len(b) == 0:
+            continue
+        s = model.summary(b)
+        out.append(f"| {label} | **{s['mae_model']:.2f}** | {s['mae_persistence']:.2f} | {s['mae_mean_7d']:.2f} | {pct(s['skill'])} |")
+    return "\n".join(out)
+
+
+def aeso_section(live: pd.DataFrame, blocks: pd.DataFrame, backtest: pd.DataFrame) -> list[str]:
     out = ["### Alberta pool price (AESO)", ""]
     scored = live.dropna(subset=["actual"]) if not live.empty else live
     if live.empty:
@@ -137,14 +161,22 @@ def aeso_section(live: pd.DataFrame, backtest: pd.DataFrame) -> list[str]:
         out += [f"Live since **{day(live['target_date'].min())}**: {len(live)} forecast{'s' if len(live) != 1 else ''} logged, {len(scored)} scored.", ""]
         if len(scored) >= 5:
             out += [metrics_table(model.summary(scored)), ""]
+            scored_blocks = blocks.dropna(subset=["actual"]) if not blocks.empty else blocks
+            if len(scored_blocks) >= 10:
+                both = pd.concat([scored.assign(block="flat"), scored_blocks], ignore_index=True)
+                out += [blocks_table(both), ""]
+        wide = blocks.pivot_table(index="target_date", columns="block", values="forecast") if not blocks.empty else pd.DataFrame()
         out += [
-            "| Day | Forecast | Last settled day | Actual | Error |",
-            "|---|---:|---:|---:|---:|",
+            "| Day | Flat forecast | On-peak | Off-peak | Last settled day (flat) | Actual (flat) | Error |",
+            "|---|---:|---:|---:|---:|---:|---:|",
         ]
         for _, r in live.sort_values("target_date").tail(7).iloc[::-1].iterrows():
             done = pd.notna(r["actual"])
+            t = r["target_date"]
+            on = f"${wide.at[t, 'onpeak']:.2f}" if t in wide.index and "onpeak" in wide.columns else "–"
+            off = f"${wide.at[t, 'offpeak']:.2f}" if t in wide.index and "offpeak" in wide.columns else "–"
             out.append(
-                f"| {short_day(r['target_date'])} | ${r['forecast']:.2f} | ${r['persistence']:.2f} | "
+                f"| {short_day(t)} | ${r['forecast']:.2f} | {on} | {off} | ${r['persistence']:.2f} | "
                 f"{'$%.2f' % r['actual'] if done else 'pending'} | {'%+.2f' % r['error'] if done else ''} |"
             )
         out.append("")
@@ -153,17 +185,52 @@ def aeso_section(live: pd.DataFrame, backtest: pd.DataFrame) -> list[str]:
     if not backtest.empty:
         bt = backtest.copy()
         bt["target_date"] = pd.to_datetime(bt["target_date"])
-        s = model.summary(bt)
+        flat = bt[bt["block"] == "flat"]
+        s = model.summary(flat)
         out += [
-            f"**Walk-forward backtest**, {bt['target_date'].min():%B %Y} to {bt['target_date'].max():%B %Y} ({s['days']} days). "
+            f"**Walk-forward backtest**, {flat['target_date'].min():%B %Y} to {flat['target_date'].max():%B %Y} ({s['days']} days). "
             "Retrained at the start of each month on data it could have had then, using weather forecasts made two days ahead. "
             "This is a backtest, not the live record.",
             "",
             metrics_table(s),
             "",
+            blocks_table(bt),
+            "",
             "![Backtest: rolling 30-day mean absolute error](results/aeso_backtest_error.svg)",
             "",
         ]
+    return out
+
+
+def supply_section() -> list[str]:
+    out = ["### Supply and outage snapshots", ""]
+    days = set()
+    for path in (supply.OUTAGES, supply.CAPABILITY):
+        if path.exists():
+            days |= set(pd.read_csv(path, usecols=["as_of_utc"])["as_of_utc"].str[:10])
+    if not days:
+        out += ["Collection starts on the next run.", ""]
+    else:
+        out += [
+            f"Daily snapshots of AESO's outage and available capability reports since **{day(pd.Timestamp(min(days)))}** "
+            f"({len(days)} day{'s' if len(days) != 1 else ''}). They join the model once there are about six months of them; "
+            "until then they feed the monthly notes.",
+            "",
+        ]
+    return out
+
+
+def notes_section() -> list[str]:
+    notes = sorted((ROOT / "notes").glob("*.md")) if (ROOT / "notes").exists() else []
+    out = ["### Monthly notes on the biggest misses", ""]
+    live = [n for n in notes if "example" not in n.stem]
+    if live:
+        out += [", ".join(f"[{pd.Period(n.stem, freq='M').strftime('%B %Y')}](notes/{n.name})" for n in reversed(live)), ""]
+    else:
+        out += ["The first live note is written after the first full month.", ""]
+    for n in notes:
+        if "example" in n.stem:
+            out += [f"Format example from the backtest: [{n.stem}](notes/{n.name}).", ""]
     return out
 
 
@@ -197,11 +264,13 @@ def pjm_section(live: pd.DataFrame) -> list[str]:
 def build(daily: pd.DataFrame) -> None:
     RESULTS.mkdir(exist_ok=True)
     live = score_aeso(daily)
+    blocks = score_blocks(daily)
     bt_path = RESULTS / "aeso_backtest.csv"
     backtest = pd.read_csv(bt_path) if bt_path.exists() else pd.DataFrame()
     if not backtest.empty:
         bt = backtest.copy()
         bt["target_date"] = pd.to_datetime(bt["target_date"])
+        bt = bt[bt["block"] == "flat"]
         roll = lambda col: (bt[col] - bt["actual"]).abs().rolling(30, min_periods=30).mean()
         line_chart(
             pd.DatetimeIndex(bt["target_date"]),
@@ -210,7 +279,7 @@ def build(daily: pd.DataFrame) -> None:
                 "7-day average": (roll("mean_7d"), ORANGE),
                 "Last settled day": (roll("persistence"), GREY),
             },
-            "AESO backtest: rolling 30-day mean absolute error",
+            "AESO backtest: rolling 30-day mean absolute error, flat average",
             "$/MWh",
             RESULTS / "aeso_backtest_error.svg",
         )
@@ -228,7 +297,9 @@ def build(daily: pd.DataFrame) -> None:
 
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     body = [START, f"<sub>Updated automatically {stamp}.</sub>", ""]
-    body += aeso_section(live, backtest)
+    body += aeso_section(live, blocks, backtest)
+    body += supply_section()
+    body += notes_section()
     body += pjm_section(pjm_live)
     body.append(END)
 

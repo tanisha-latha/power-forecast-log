@@ -6,33 +6,49 @@ Every day a GitHub Action writes tomorrow's forecast to a log before tomorrow st
 
 Two markets:
 
-- **Alberta (AESO):** a forecast of tomorrow's average pool price, compared with two naive forecasts that need no model at all.
+- **Alberta (AESO):** forecasts of tomorrow's average pool price, for the whole day and for the on-peak and off-peak blocks, compared with two naive forecasts that need no model at all.
 - **PJM:** a paper trade on the congestion rule from my [pjm-flowgate-binding](https://github.com/tanisha-latha/pjm-flowgate-binding) study: if an area was congested for six or more hours today, take tomorrow's spread.
 
 ## The record
 
 <!-- record:start -->
-<sub>Updated automatically 2026-12-06 00:04 UTC.</sub>
+<sub>Updated automatically 2026-12-06 00:15 UTC.</sub>
 
 ### Alberta pool price (AESO)
 
 Live since **December 6, 2026**: 1 forecast logged, 0 scored.
 
-| Day | Forecast | Last settled day | Actual | Error |
-|---|---:|---:|---:|---:|
-| Sun Dec 6 | $18.26 | $94.25 | pending |  |
+| Day | Flat forecast | On-peak | Off-peak | Last settled day (flat) | Actual (flat) | Error |
+|---|---:|---:|---:|---:|---:|---:|
+| Sun Dec 6 | $18.26 | – | – | $94.25 | pending |  |
 
 **Walk-forward backtest**, January 2025 to December 2026 (703 days). Retrained at the start of each month on data it could have had then, using weather forecasts made two days ahead. This is a backtest, not the live record.
 
 | Error, $/MWh | Model | Last settled day | 7-day average |
 |---|---:|---:|---:|
-| Mean absolute | **23.22** | 35.33 | 29.65 |
-| Median absolute | **12.66** | 15.41 | 17.62 |
+| Mean absolute | **23.25** | 35.33 | 29.65 |
+| Median absolute | **12.36** | 15.41 | 17.62 |
 
 - **22%** lower mean error than the better of the two naive forecasts.
-- Called the direction of the move from the last settled day right **80%** of the time.
+- Called the direction of the move from the last settled day right **78%** of the time.
+
+| Mean absolute error, $/MWh | Model | Last settled day | 7-day average | Better than best naive by |
+|---|---:|---:|---:|---:|
+| Flat (24 hours) | **23.25** | 35.33 | 29.65 | 22% |
+| On-peak (HE08-HE23) | **30.40** | 46.94 | 39.52 | 23% |
+| Off-peak | **12.23** | 17.84 | 15.54 | 21% |
 
 ![Backtest: rolling 30-day mean absolute error](results/aeso_backtest_error.svg)
+
+### Supply and outage snapshots
+
+Collection starts on the next run.
+
+### Monthly notes on the biggest misses
+
+The first live note is written after the first full month.
+
+Format example from the backtest: [2026-11-backtest-example](notes/2026-11-backtest-example.md).
 
 ### PJM congestion persistence
 
@@ -44,7 +60,7 @@ Not live yet: this part needs a PJM Data Miner API key. The rule comes from [pjm
 
 ### Alberta: next-day average pool price
 
-**What's forecast.** The flat (24-hour) average pool price for tomorrow, in $/MWh.
+**What's forecast.** Tomorrow's average pool price in $/MWh, three ways: flat (all 24 hours), on-peak (hour ending 8 through 23) and off-peak (the other 8 hours). Blocks are what actually trade, and they behave differently: on-peak is where the spikes are. Each gets its own model and its own naive baselines.
 
 **When.** The job runs once a day, at 19:17 MST, and writes the forecast for tomorrow. It uses only prices settled through yesterday: the same information a trader had when the next-day market opened that morning. It never writes a forecast for a day that has already started.
 
@@ -52,7 +68,7 @@ Not live yet: this part needs a PJM Data Miner API key. The rule comes from [pjm
 
 | Input | Why |
 |---|---|
-| Last settled day's flat and on-peak average | Prices are sticky day to day |
+| Last settled day's flat, on-peak and off-peak averages | Prices are sticky day to day |
 | 7-day and 30-day averages, same weekday last week | Level and weekly shape |
 | Last settled day's Alberta internal load | Demand level |
 | Day of week, month | Weekends and seasons |
@@ -68,6 +84,14 @@ The model is a gradient-boosted tree ensemble with an absolute-error loss, so on
 
 **No P&L for Alberta, on purpose.** There's no free public forward price for Alberta, and marking a paper trade against the last settled day would credit the model for mean reversion the market already prices. So Alberta is scored on forecast error only.
 
+### Supply and outages
+
+AESO publishes a daily generation outage report and a 7-day available capability report, but only as they stand right now. There's no public history of what was known on a given day, and training on today's after-the-fact numbers would let the model see forced outages nobody knew about at forecast time. So every run saves a dated snapshot of both into [`data/`](data). They join the model once there are about six months of snapshots to train and backtest on what was actually known each day. Until then they feed the monthly notes.
+
+### Monthly notes on the biggest misses
+
+After each month, the job writes a note in [`notes/`](notes) with the month's scores and its five biggest misses. For each miss it lays out the facts that usually explain one: how far the weather forecast was off, whether a few hours spiked, how load moved, and which outages were known going in versus the final report. The interpretation is left blank on purpose, to be written by hand. [Here's the format](notes/2026-11-backtest-example.md), built from the backtest for November 2026. Its two biggest misses were evening spikes on days the weather forecast got right, which is the gap the outage snapshots are meant to close.
+
 ### PJM: congestion persistence
 
 **The rule**, fixed in advance and taken unchanged from the study: in Baltimore (BGE over PECO), Richmond (Dominion over SOUTH) and Chicago (Western Hub over ComEd), an hour is congested when the real-time congestion spread is above $10/MWh. If an area has six or more congested hours today, take tomorrow's spread: 1 MW, every hour, no costs.
@@ -81,12 +105,20 @@ The model is a gradient-boosted tree ensemble with an absolute-error loss, so on
 - The backtest uses **weather forecasts made two days ahead** (Open-Meteo's archive of past model runs), not the weather that actually happened. Training on actual weather would make the backtest look better than anything that could run live.
 - Tests in [`tests/`](tests) check the timing rules directly: a forecast's inputs can't change when later prices do.
 
+## Changes
+
+Changes to the model or rules, by date. Forecasts logged before a change were made by the earlier version.
+
+- **2026-12-06:** added on-peak and off-peak forecasts (logged in [`forecasts/aeso_blocks.csv`](forecasts/aeso_blocks.csv)) and the last settled day's off-peak average as an input. Started saving AESO outage and capability snapshots and writing monthly notes.
+- **2026-12-05:** first live forecast.
+
 ## Data
 
 | Data | Source | Key needed |
 |---|---|---|
 | Alberta hourly pool price and internal load | [AESO historical pool price report](http://ets.aeso.ca) | No |
-| Temperature and wind forecasts, past and current | [Open-Meteo](https://open-meteo.com) | No |
+| Generation outages and available capability, daily snapshots | AESO daily outage and 7-day available capability reports | No |
+| Temperature and wind forecasts, past and current; observed weather for the notes | [Open-Meteo](https://open-meteo.com) | No |
 | PJM hourly real-time LMPs, unverified and verified | [PJM Data Miner 2](https://dataminer2.pjm.com) via [gridstatus](https://github.com/gridstatus/gridstatus) | Yes, free |
 
 ## Limits
