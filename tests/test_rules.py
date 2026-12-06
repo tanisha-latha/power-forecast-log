@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from desk import aeso, log, model, pjm
+from desk import aeso, log, model, pjm, supply
 from desk.config import INFO_LAG_DAYS, PJM_THRESHOLD
 
 REPORT = '''Pool Price
@@ -35,7 +35,8 @@ def test_daily_only_counts_complete_days():
 
 def _daily(n=60):
     idx = pd.date_range("2026-01-01", periods=n, freq="D")
-    return pd.DataFrame({"price": np.arange(n, dtype=float), "onpeak": np.arange(n, dtype=float), "ail": 1.0}, index=idx)
+    p = np.arange(n, dtype=float)
+    return pd.DataFrame({"price": p, "onpeak": p, "offpeak": p, "ail": 1.0}, index=idx)
 
 
 def test_features_only_use_prices_through_t_minus_2():
@@ -90,3 +91,39 @@ def test_log_is_append_only(tmp_path):
     with pytest.raises(ValueError):
         log.append(path, {"forecast": 3.0, "target_date": "2026-01-04"})
     assert path.read_text().count("\n") == 3
+
+
+OUTAGE_REPORT = '''Daily Outage Report
+
+"Generation outage records received as of:"," Saturday, December 05 2026 06:02:08 PM"
+
+"       ","   Generation   ","       "
+"   Date   ","   SC   ","   Cogen   ","   CC   ","   Wind   "
+"06-Dec-2026","219","1,187","403","160"
+'''
+
+CAPABILITY_HTML = """<TABLE>
+<TR><TD ROWSPAN=2>SC<br /><small>(MC&nbsp;=&nbsp;<font color="blue"><em> 1000&nbsp;MW</font color></em>&nbsp;)</small></TD><TD><div style="width: 60px">06-Dec-26</div></TD>""" + "<TD>50.0%</TD>" * 24 + """</TR>
+<TR><TD ROWSPAN=2>WIND<br /><small>(MC&nbsp;=&nbsp;<font color="blue"><em> 2000&nbsp;MW</font color></em>&nbsp;)</small></TD><TD><div style="width: 60px">06-Dec-26</div></TD>""" + "<TD>100.0%</TD>" * 24 + """</TR>
+</TABLE>"""
+
+
+def test_parse_outages():
+    df = supply.parse_outages(OUTAGE_REPORT)
+    row = df.loc[pd.Timestamp("2026-12-06")]
+    assert row["outage_cogen"] == 1187 and row["outage_wind"] == 160
+
+
+def test_parse_capability_leaves_wind_out_of_dispatchable():
+    df = supply.parse_capability(CAPABILITY_HTML)
+    row = df.loc[pd.Timestamp("2026-12-06")]
+    assert row["avail_sc"] == 500 and row["avail_wind"] == 2000
+    assert row["dispatchable_avail_mw"] == 500
+
+
+def test_block_baselines_use_t_minus_2():
+    daily = _daily()
+    daily["offpeak"] = daily["price"] * 10  # day i is worth 10*i
+    target = daily.index[40]
+    base = model.baselines(daily, pd.DatetimeIndex([target]), "offpeak")
+    assert base.loc[target, "persistence"] == 380
