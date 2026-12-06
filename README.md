@@ -135,8 +135,12 @@ Changes to the model or rules, by date. Forecasts logged before a change were ma
 ```bash
 pip install -r requirements.txt
 python backtest.py      # walk-forward backtest -> results/aeso_backtest.csv
+python -m desk.compare  # backtest the code as it is now against main, on the same data
 python run_daily.py     # what the daily job runs
 pytest -q
 ```
+
+To test a model change with Claude Code, ask it to test the change. The steps it follows are in
+[`.claude/skills/test-model-change/SKILL.md`](.claude/skills/test-model-change/SKILL.md).
 
 Set `PJM_API_KEY` to turn on the PJM side.
