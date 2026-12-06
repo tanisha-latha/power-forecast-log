@@ -12,11 +12,15 @@ Two markets:
 ## The record
 
 <!-- record:start -->
-<sub>Updated automatically 2026-12-05 23:55 UTC.</sub>
+<sub>Updated automatically 2026-12-06 00:04 UTC.</sub>
 
 ### Alberta pool price (AESO)
 
-The live log hasn't started yet. The first forecast is written on the next scheduled run.
+Live since **December 6, 2026**: 1 forecast logged, 0 scored.
+
+| Day | Forecast | Last settled day | Actual | Error |
+|---|---:|---:|---:|---:|
+| Sun Dec 6 | $18.26 | $94.25 | pending |  |
 
 **Walk-forward backtest**, January 2025 to December 2026 (703 days). Retrained at the start of each month on data it could have had then, using weather forecasts made two days ahead. This is a backtest, not the live record.
 
