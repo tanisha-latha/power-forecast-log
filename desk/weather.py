@@ -16,6 +16,7 @@ from .config import AB_TZ, DATA, HISTORY_START, WEATHER_SITES
 HISTORY = DATA / "weather_daily.csv"
 PREVIOUS_RUNS = "https://previous-runs-api.open-meteo.com/v1/forecast"
 LIVE = "https://api.open-meteo.com/v1/forecast"
+ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
 COLUMNS = ["temp_mean", "temp_min", "wind_mean"]
 
 
@@ -94,3 +95,11 @@ def forecast_for(day: date) -> dict:
     if pd.Timestamp(day) not in row.index:
         raise RuntimeError(f"no weather forecast for {day}")
     return row.loc[pd.Timestamp(day)].to_dict()
+
+
+def observed(start: date, end: date) -> pd.DataFrame:
+    """What the weather actually did (ERA5 reanalysis), for the monthly notes. Lags a few days."""
+    series = {}
+    for name, (lat, lon, kind) in WEATHER_SITES.items():
+        series[name] = _hourly(ARCHIVE, lat, lon, _variable(kind), start_date=start.isoformat(), end_date=end.isoformat())
+    return _summarise(series)
