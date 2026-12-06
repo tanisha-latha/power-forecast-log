@@ -12,14 +12,15 @@ Two markets:
 ## The record
 
 <!-- record:start -->
-<sub>Updated automatically 2026-12-06 00:15 UTC.</sub>
+<sub>Updated automatically 2026-12-06 10:20 UTC.</sub>
 
 ### Alberta pool price (AESO)
 
-Live since **December 6, 2026**: 1 forecast logged, 0 scored.
+Live since **December 6, 2026**: 2 forecasts logged, 0 scored.
 
 | Day | Flat forecast | On-peak | Off-peak | Last settled day (flat) | Actual (flat) | Error |
 |---|---:|---:|---:|---:|---:|---:|
+| Mon Dec 7 | $15.86 | $15.53 | $14.53 | $26.16 | pending |  |
 | Sun Dec 6 | $18.26 | – | – | $94.25 | pending |  |
 
 **Walk-forward backtest**, January 2025 to December 2026 (703 days). Retrained at the start of each month on data it could have had then, using weather forecasts made two days ahead. This is a backtest, not the live record.
@@ -42,7 +43,7 @@ Live since **December 6, 2026**: 1 forecast logged, 0 scored.
 
 ### Supply and outage snapshots
 
-Collection starts on the next run.
+Daily snapshots of AESO's outage and available capability reports since **December 6, 2026** (1 day). They join the model once there are about six months of them; until then they feed the monthly notes.
 
 ### Monthly notes on the biggest misses
 
