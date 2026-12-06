@@ -63,7 +63,7 @@ Not live yet: this part needs a PJM Data Miner API key. The rule comes from [pjm
 
 **What's forecast.** Tomorrow's average pool price in $/MWh, three ways: flat (all 24 hours), on-peak (hour ending 8 through 23) and off-peak (the other 8 hours). Blocks are what actually trade, and they behave differently: on-peak is where the spikes are. Each gets its own model and its own naive baselines.
 
-**When.** The job runs once a day, at 19:17 MST, and writes the forecast for tomorrow. It uses only prices settled through yesterday: the same information a trader had when the next-day market opened that morning. It never writes a forecast for a day that has already started.
+**When.** The job runs once a day, at 19:17 MST, and writes the forecast for tomorrow. GitHub sometimes starts scheduled jobs late or skips them, so two backup runs at 20:47 and 22:17 MST log the forecast only if it isn't logged yet. Each forecast's `made_at_utc` shows exactly when it was made. It uses only prices settled through yesterday: the same information a trader had when the next-day market opened that morning. It never writes a forecast for a day that has already started.
 
 **What the model sees.**
 
@@ -110,6 +110,7 @@ After each month, the job writes a note in [`notes/`](notes) with the month's sc
 
 Changes to the model or rules, by date. Forecasts logged before a change were made by the earlier version.
 
+- **2026-12-06:** added two backup runs later in the evening, after GitHub started one night's run 8 hours late (at 03:20 MST, so it forecast Dec 7 and Dec 6's on-peak and off-peak forecasts were never made). The backups only log forecasts that are still missing.
 - **2026-12-06:** added on-peak and off-peak forecasts (logged in [`forecasts/aeso_blocks.csv`](forecasts/aeso_blocks.csv)) and the last settled day's off-peak average as an input. Started saving AESO outage and capability snapshots and writing monthly notes.
 - **2026-12-05:** first live forecast.
 

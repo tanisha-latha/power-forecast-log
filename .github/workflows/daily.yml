@@ -2,10 +2,20 @@ name: Daily forecasts
 
 on:
   schedule:
-    # Once a day at 02:17 UTC: 19:17 MST in Alberta and 21:17 EST in PJM.
+    # 02:17 UTC: 19:17 MST in Alberta (20:17 MDT) and 21:17 EST in PJM.
     # Writes the Alberta forecast and the PJM decision for tomorrow.
     - cron: "17 2 * * *"
+    # Backups in case GitHub starts the first run late or skips it. They stop
+    # straight away if tomorrow's forecasts are already logged. Both are still
+    # before midnight in Alberta, winter and summer.
+    - cron: "47 3 * * *"
+    - cron: "17 5 * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Run even if tomorrow's forecasts are already logged"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -25,11 +35,18 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Check whether tomorrow's forecasts are still due
+        id: due
+        env:
+          PJM_API_KEY: ${{ secrets.PJM_API_KEY }}
+        run: python run_daily.py --due
       - name: Run
+        if: steps.due.outputs.due == 'true' || inputs.force
         env:
           PJM_API_KEY: ${{ secrets.PJM_API_KEY }}
         run: python run_daily.py
       - name: Check the forecast logs only grew
+        if: steps.due.outputs.due == 'true' || inputs.force
         run: |
           # Any deleted or edited line in forecasts/ fails the run.
           if git diff --numstat -- forecasts/ | awk '$2 != 0 { bad=1 } END { exit !bad }'; then
@@ -38,6 +55,7 @@ jobs:
             exit 1
           fi
       - name: Commit
+        if: steps.due.outputs.due == 'true' || inputs.force
         run: |
           git add data forecasts results README.md
           git diff --cached --quiet && exit 0
