@@ -46,7 +46,7 @@ Not live yet: this part needs a PJM Data Miner API key. The rule comes from [pjm
 
 **What's forecast.** The flat (24-hour) average pool price for tomorrow, in $/MWh.
 
-**When.** The forecast is written on the morning of the day before, using only prices that have settled by then: through the day before yesterday. That's the information a trader has when the next-day market opens. The job runs at 06:41 MST, with a backup run in the evening, and never writes a forecast for a day that has already started.
+**When.** The job runs once a day, at 19:17 MST, and writes the forecast for tomorrow. It uses only prices settled through yesterday: the same information a trader had when the next-day market opened that morning. It never writes a forecast for a day that has already started.
 
 **What the model sees.**
 

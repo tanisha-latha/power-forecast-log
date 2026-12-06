@@ -1,7 +1,7 @@
 """The daily job: refresh data, log new forecasts, score old ones, rebuild the README.
 
-Runs twice a day from GitHub Actions. Each step checks whether it is due, so a
-second run (or a late one) never writes a forecast twice or after its day has
+Runs once a day from GitHub Actions. Each step checks whether it is due, so a
+repeat run (or a late one) never writes a forecast twice or after its day has
 started.
 """
 

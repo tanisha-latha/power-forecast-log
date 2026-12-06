@@ -2,10 +2,8 @@ name: Daily forecasts
 
 on:
   schedule:
-    # 13:41 UTC = 06:41 MST / 07:41 MDT: Alberta forecast for tomorrow.
-    - cron: "41 13 * * *"
-    # 02:17 UTC = 21:17 EST / 22:17 EDT: PJM decision for tomorrow, plus a
-    # second chance for the Alberta forecast if the morning run was skipped.
+    # Once a day at 02:17 UTC: 19:17 MST in Alberta and 21:17 EST in PJM.
+    # Writes the Alberta forecast and the PJM decision for tomorrow.
     - cron: "17 2 * * *"
   workflow_dispatch:
 
