@@ -12,35 +12,35 @@ Two markets:
 ## The record
 
 <!-- record:start -->
-<sub>Updated automatically 2026-12-12 16:53 UTC.</sub>
+<sub>Updated automatically 2026-12-13 15:58 UTC.</sub>
 
 ### Alberta pool price (AESO)
 
-Live since **December 6, 2026**: 8 forecasts logged, 6 scored.
+Live since **December 6, 2026**: 9 forecasts logged, 7 scored.
 
 | Error, $/MWh | Model | Last settled day | 7-day average |
 |---|---:|---:|---:|
-| Mean absolute | **6.33** | 16.43 | 31.00 |
-| Median absolute | **5.92** | 4.14 | 29.79 |
+| Mean absolute | **7.78** | 15.19 | 27.81 |
+| Median absolute | **6.66** | 4.35 | 24.63 |
 
-- **61%** lower mean error than the better of the two naive forecasts.
-- Called the direction of the move from the last settled day right **67%** of the time.
+- **49%** lower mean error than the better of the two naive forecasts.
+- Called the direction of the move from the last settled day right **71%** of the time.
 
 | Mean absolute error, $/MWh | Model | Last settled day | 7-day average | Better than best naive by |
 |---|---:|---:|---:|---:|
-| Flat (24 hours) | **6.33** | 16.43 | 31.00 | 61% |
-| On-peak (HE08-HE23) | **5.50** | 3.66 | 33.73 | -50% |
-| Off-peak | **8.58** | 11.01 | 16.24 | 22% |
+| Flat (24 hours) | **7.78** | 15.19 | 27.81 | 49% |
+| On-peak (HE08-HE23) | **6.83** | 3.78 | 30.00 | -81% |
+| Off-peak | **8.78** | 11.61 | 14.07 | 24% |
 
 | Day | Flat forecast | On-peak | Off-peak | Last settled day (flat) | Actual (flat) | Error |
 |---|---:|---:|---:|---:|---:|---:|
+| Mon Dec 14 | $18.18 | $19.10 | $14.24 | $20.20 | pending |  |
 | Sun Dec 13 | $18.68 | $21.64 | $12.48 | $16.38 | pending |  |
-| Sat Dec 12 | $36.70 | $34.93 | $27.57 | $12.42 | pending |  |
+| Sat Dec 12 | $36.70 | $34.93 | $27.57 | $12.42 | $20.20 | +16.50 |
 | Fri Dec 11 | $8.63 | $9.83 | $10.30 | $20.31 | $16.38 | -7.75 |
 | Thu Dec 10 | $9.33 | $13.52 | $3.40 | $9.13 | $12.42 | -3.09 |
 | Wed Dec 9 | $13.65 | $19.02 | $4.77 | $26.34 | $20.31 | -6.66 |
 | Tue Dec 8 | $14.32 | $17.73 | $6.19 | $13.48 | $9.13 | +5.19 |
-| Mon Dec 7 | $15.86 | $15.53 | $14.53 | $26.16 | $26.34 | -10.48 |
 
 **Walk-forward backtest**, January 2025 to December 2026 (703 days). Retrained at the start of each month on data it could have had then, using weather forecasts made two days ahead. This is a backtest, not the live record.
 
@@ -62,7 +62,7 @@ Live since **December 6, 2026**: 8 forecasts logged, 6 scored.
 
 ### Supply and outage snapshots
 
-Daily snapshots of AESO's outage and available capability reports since **December 6, 2026** (7 days). They join the model once there are about six months of them; until then they feed the monthly notes.
+Daily snapshots of AESO's outage and available capability reports since **December 6, 2026** (8 days). They join the model once there are about six months of them; until then they feed the monthly notes.
 
 ### Monthly notes on the biggest misses
 
