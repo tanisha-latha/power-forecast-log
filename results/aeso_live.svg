@@ -11,15 +11,15 @@
 <text x="56" y="85.9" font-size="11" text-anchor="end" fill="#59636e">40</text>
 <text x="14" y="154" font-size="11" fill="#59636e" transform="rotate(-90 14 154)" text-anchor="middle">$/MWh</text>
 <text x="64.0" y="288" font-size="11" text-anchor="start" fill="#59636e">Dec 6, 2026</text>
-<text x="183.3" y="288" font-size="11" text-anchor="middle" fill="#59636e">Dec 9, 2026</text>
-<text x="302.6" y="288" font-size="11" text-anchor="middle" fill="#59636e">Dec 12, 2026</text>
-<text x="461.6" y="288" font-size="11" text-anchor="middle" fill="#59636e">Dec 16, 2026</text>
-<text x="580.9" y="288" font-size="11" text-anchor="middle" fill="#59636e">Dec 19, 2026</text>
-<text x="740.0" y="288" font-size="11" text-anchor="end" fill="#59636e">Dec 23, 2026</text>
-<polyline points="64.0,197.6 103.8,210.4 143.5,218.6 183.3,222.1 223.1,245.1 262.8,248.8 302.6,99.5 342.4,195.4 382.1,198.0 421.9,224.1 461.6,176.8 501.4,177.3 541.2,225.1 580.9,122.0 620.7,114.5 660.5,122.2 700.2,80.4 740.0,147.8" fill="none" stroke="#2a78d6" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="176.7" y="288" font-size="11" text-anchor="middle" fill="#59636e">Dec 9, 2026</text>
+<text x="326.9" y="288" font-size="11" text-anchor="middle" fill="#59636e">Dec 13, 2026</text>
+<text x="439.6" y="288" font-size="11" text-anchor="middle" fill="#59636e">Dec 16, 2026</text>
+<text x="589.8" y="288" font-size="11" text-anchor="middle" fill="#59636e">Dec 20, 2026</text>
+<text x="740.0" y="288" font-size="11" text-anchor="end" fill="#59636e">Dec 24, 2026</text>
+<polyline points="64.0,197.6 101.6,210.4 139.1,218.6 176.7,222.1 214.2,245.1 251.8,248.8 289.3,99.5 326.9,195.4 364.4,198.0 402.0,224.1 439.6,176.8 477.1,177.3 514.7,225.1 552.2,122.0 589.8,114.5 627.3,122.2 664.9,80.4 702.4,147.8 740.0,209.1" fill="none" stroke="#2a78d6" stroke-width="1.8" stroke-linejoin="round"/>
 <rect x="662" y="13" width="12" height="3" fill="#2a78d6"/>
 <text x="678" y="19" font-size="12" fill="#1f2328">Forecast</text>
-<polyline points="64.0,223.0 103.8,154.6 143.5,246.2 183.3,186.7 223.1,228.6 262.8,207.6 302.6,187.3 342.4,179.9 382.1,145.9 421.9,201.7 461.6,133.0 501.4,193.1 541.2,214.0 580.9,107.9 620.7,59.2 660.5,173.8 700.2,120.2 740.0,140.9" fill="none" stroke="#1f2328" stroke-width="1.8" stroke-linejoin="round"/>
+<polyline points="64.0,223.0 101.6,154.6 139.1,246.2 176.7,186.7 214.2,228.6 251.8,207.6 289.3,187.3 326.9,179.9 364.4,145.9 402.0,201.7 439.6,133.0 477.1,193.1 514.7,214.0 552.2,107.9 589.8,59.2 627.3,173.8 664.9,120.2 702.4,140.9 740.0,220.0" fill="none" stroke="#1f2328" stroke-width="1.8" stroke-linejoin="round"/>
 <rect x="598" y="13" width="12" height="3" fill="#1f2328"/>
 <text x="614" y="19" font-size="12" fill="#1f2328">Actual</text>
 </svg>
