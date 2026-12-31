@@ -12,35 +12,35 @@ Two markets:
 ## The record
 
 <!-- record:start -->
-<sub>Updated automatically 2026-12-30 09:18 UTC.</sub>
+<sub>Updated automatically 2026-12-31 09:23 UTC.</sub>
 
 ### Alberta pool price (AESO)
 
-Live since **December 6, 2026**: 26 forecasts logged, 24 scored.
+Live since **December 6, 2026**: 27 forecasts logged, 25 scored.
 
 | Error, $/MWh | Model | Last settled day | 7-day average |
 |---|---:|---:|---:|
-| Mean absolute | **5.72** | 11.26 | 14.02 |
-| Median absolute | **4.99** | 6.11 | 10.94 |
+| Mean absolute | **5.56** | 11.06 | 13.53 |
+| Median absolute | **4.78** | 6.19 | 10.80 |
 
-- **49%** lower mean error than the better of the two naive forecasts.
-- Called the direction of the move from the last settled day right **79%** of the time.
+- **50%** lower mean error than the better of the two naive forecasts.
+- Called the direction of the move from the last settled day right **80%** of the time.
 
 | Mean absolute error, $/MWh | Model | Last settled day | 7-day average | Better than best naive by |
 |---|---:|---:|---:|---:|
-| Flat (24 hours) | **5.72** | 11.26 | 14.02 | 49% |
-| On-peak (HE08-HE23) | **6.08** | 9.67 | 15.55 | 37% |
-| Off-peak | **7.32** | 10.23 | 8.89 | 18% |
+| Flat (24 hours) | **5.56** | 11.06 | 13.53 | 50% |
+| On-peak (HE08-HE23) | **5.99** | 9.56 | 14.95 | 37% |
+| Off-peak | **7.26** | 10.00 | 8.65 | 16% |
 
 | Day | Flat forecast | On-peak | Off-peak | Last settled day (flat) | Actual (flat) | Error |
 |---|---:|---:|---:|---:|---:|---:|
+| Fri Jan 1 | $37.22 | $39.50 | $28.37 | $21.99 | pending |  |
 | Thu Dec 31 | $16.14 | $20.16 | $12.25 | $18.43 | pending |  |
-| Wed Dec 30 | $23.70 | $26.27 | $15.13 | $15.73 | pending |  |
+| Wed Dec 30 | $23.70 | $26.27 | $15.13 | $15.73 | $21.99 | +1.71 |
 | Tue Dec 29 | $25.27 | $25.53 | $12.45 | $8.75 | $18.43 | +6.84 |
 | Mon Dec 28 | $19.11 | $23.00 | $15.21 | $16.78 | $15.73 | +3.38 |
 | Sun Dec 27 | $15.37 | $17.84 | $9.54 | $24.14 | $8.75 | +6.62 |
 | Sat Dec 26 | $17.05 | $16.55 | $12.94 | $14.06 | $16.78 | +0.27 |
-| Fri Dec 25 | $22.11 | $23.74 | $15.45 | $28.92 | $24.14 | -2.03 |
 
 ![Live forecasts against actual prices](results/aeso_live.svg)
 
@@ -64,7 +64,7 @@ Live since **December 6, 2026**: 26 forecasts logged, 24 scored.
 
 ### Supply and outage snapshots
 
-Daily snapshots of AESO's outage and available capability reports since **December 6, 2026** (25 days). They join the model once there are about six months of them; until then they feed the monthly notes.
+Daily snapshots of AESO's outage and available capability reports since **December 6, 2026** (26 days). They join the model once there are about six months of them; until then they feed the monthly notes.
 
 ### Monthly notes on the biggest misses
 
